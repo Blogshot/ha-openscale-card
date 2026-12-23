@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # Lockfile ist eingecheckt -> reproduzierbare Installation.
+      - run: npm ci
+
+      - name: Lint (tsc --noEmit)
+        run: npm run lint
+
+      - name: Test (vitest)
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      # Das gebaute openscale-card.js liegt im Repo (HACS bezieht die Datei
+      # direkt). Diese Prüfung verhindert, dass Source und gebundenes Bundle
+      # auseinanderlaufen, ohne dass es im Diff auffällt.
+      - name: Check committed bundle is up to date
+        run: |
+          if ! git diff --exit-code -- openscale-card.js; then
+            echo "::error::openscale-card.js ist nicht dem Stand von src/ entsprungen. Bitte 'npm run build' ausführen und das Bundle mit einchecken."
+            exit 1
+          fi
+
+      - name: Security audit
+        run: npm audit --audit-level=high
